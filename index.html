@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="zh-TW"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2027 全年度行事曆</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f9;
+            font-family: 'Noto Sans TC', sans-serif;
+            display: flex;
+            justify-content: center;
+            padding-bottom: 80px; /* 為懸浮按鈕留空間 */
+        }
+
+        .calendar-container {
+            width: 100%;
+            max-width: 414px;
+            background-color: #fff;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            min-height: 80vh;
+        }
+
+        .main-header {
+            background: linear-gradient(135deg, #cf0000, #8a0000);
+            color: white;
+            text-align: center;
+            padding: 20px 0;
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .month-header {
+            background-color: #f0f0f0;
+            color: #333;
+            padding: 12px 20px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            border-left: 6px solid #555;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            margin-top: 0;
+            cursor: pointer; /* 讓header看起來可點擊 */
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .month-header::after {
+            content: '▼'; /* 預設向下箭頭表示展開 */
+            font-size: 1rem;
+            transition: transform 0.3s;
+        }
+
+        .month-section.collapsed .month-header::after {
+            content: '▶'; /* 收合時向右箭頭 */
+        }
+
+        .month-section.collapsed .event-item {
+            display: none; /* 收合時隱藏活動項目 */
+        }
+
+        /* --- 月份顏色定義 (全年度) --- */
+        /* Q1 */
+        .month-jan { border-left-color: #0056b3; color: #0056b3; background-color: #e6f0ff; }
+        .month-feb { border-left-color: #c71d1d; color: #c71d1d; background-color: #ffe6e6; }
+        .month-mar { border-left-color: #008a7b; color: #008a7b; background-color: #e0f2f1; }
+        /* Q2 */
+        .month-apr { border-left-color: #f57f17; color: #f57f17; background-color: #fffde7; }
+        .month-may { border-left-color: #2e7d32; color: #2e7d32; background-color: #e8f5e9; }
+        .month-jun { border-left-color: #6a1b9a; color: #6a1b9a; background-color: #f3e5f5; }
+        /* Q3 */
+        .month-jul { border-left-color: #0277bd; color: #0277bd; background-color: #e1f5fe; }
+        .month-aug { border-left-color: #e65100; color: #e65100; background-color: #fff3e0; }
+        .month-sep { border-left-color: #558b2f; color: #558b2f; background-color: #f1f8e9; }
+        /* Q4 */
+        .month-oct { border-left-color: #ad1457; color: #ad1457; background-color: #fce4ec; }
+        .month-nov { border-left-color: #455a64; color: #455a64; background-color: #eceff1; }
+        .month-dec { border-left-color: #c62828; color: #c62828; background-color: #ffebee; }
+
+        .event-item {
+            display: flex;
+            padding: 15px 20px;
+            border-bottom: 1px solid #eee;
+            align-items: flex-start;
+            animation: fadeIn 0.5s ease;
+            position: relative; /* 為了定位刪除按鈕 */
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .event-item:last-child {
+            border-bottom: none;
+        }
+
+        /* 管理按鈕樣式 (刪除 & 編輯) */
+        .manage-btn {
+            position: absolute;
+            top: 10px;
+            width: 28px;
+            height: 28px;
+            border: none;
+            border-radius: 50%;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            display: none; /* 預設隱藏 */
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .delete-btn {
+            right: 10px;
+            background: #ff4444;
+        }
+
+        .edit-btn {
+            right: 45px; /* 放在刪除按鈕左邊 */
+            background: #2196F3;
+        }
+
+        /* 當 body 處於編輯模式時，顯示按鈕 */
+        body.edit-mode .manage-btn {
+            display: flex;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0); }
+            to { transform: scale(1); }
+        }
+
+        .event-date {
+            flex: 0 0 75px;
+            font-weight: 700;
+            color: #444;
+            font-size: 1rem;
+            line-height: 1.4;
+        }
+
+        .event-details {
+            flex: 1;
+            padding-left: 15px;
+            border-left: 2px solid #eee;
+        }
+
+        .event-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #222;
+            margin-bottom: 6px;
+            line-height: 1.3;
+        }
+
+        .event-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        /* 報名連結按鈕樣式 */
+        .event-action {
+            margin-top: 8px;
+        }
+
+        .btn-register {
+            display: inline-block;
+            background-color: #2e7d32; /* 綠色系 */
+            color: white;
+            padding: 4px 12px;
+            border-radius: 15px;
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: background-color 0.2s;
+        }
+
+        .btn-register:hover {
+            background-color: #1b5e20;
+        }
+
+        .meta-row {
+            display: flex;
+            align-items: center;
+        }
+
+        .icon {
+            margin-right: 6px;
+            font-size: 1rem;
+            width: 16px;
+            text-align: center;
+        }
+
+        .location-zoom {
+            color: #0066cc;
+            font-weight: 500;
+        }
+
+        .note {
+            font-size: 0.85rem;
+            color: #888;
+            font-style: italic;
+        }
+
+        /* --- 新增功能 UI 樣式 --- */
+
+        /* 懸浮按鈕 (FAB) */
+        .fab-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 100;
+        }
+
+        .fab-btn {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: none;
+            color: white;
+            font-size: 24px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s;
+        }
+
+        .fab-btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-add { background-color: #cf0000; }
+        .btn-save { background-color: #333; font-size: 14px; width: auto; padding: 0 20px; border-radius: 28px; }
+
+        .btn-toggle-delete { 
+            background-color: #9e9e9e; /* 預設灰色 */
+            font-size: 18px;
+        }
+
+        /* 編輯模式下，開關變色 */
+        body.edit-mode .btn-toggle-delete {
+            background-color: #2196F3;
+            border: 2px solid white;
+            transform: scale(1.1);
+        }
+
+        /* 彈出視窗 (Modal) */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal {
+            background: white;
+            width: 90%;
+            max-width: 350px;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            max-height: 90vh; /* 避免視窗過高 */
+            overflow-y: auto;
+        }
+
+        .modal h3 { margin-top: 0; color: #333; }
+
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 500; font-size: 0.9rem; color: #555; }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 1rem;
+            box-sizing: border-box; /* 確保 padding 不會撐大寬度 */
+        }
+
+        .form-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        .btn-cancel { background: #eee; color: #333; }
+        .btn-submit { background: #cf0000; color: white; }
+    
+        /* 2027 新增：圖例列 + 中文不斷詞 */
+        .legend-bar {
+            background: #fff8e1;
+            border-left: 6px solid #cf0000;
+            padding: 12px 20px;
+            font-size: 15px;
+            line-height: 1.8;
+            color: #333;
+            text-align: left;
+        }
+        .legend-bar .lg-title { font-weight: 700; color: #8a0000; }
+        body { word-break: keep-all; line-break: strict; overflow-wrap: break-word; }
+        .event-date { word-break: keep-all; }
+    </style>
+</head>
+<body onload="initApp()" class="">
+    <div class="calendar-container">
+        <div class="main-header">2027 全年度行事曆</div>
+
+        <div class="legend-bar">
+            <div class="lg-title">怎麼看這份行事曆</div>
+            📍 <b>實體地點</b>：台灣總部辦的培訓<br>
+            📹 <b>ZOOM線上</b>：區域的培訓資源<br>
+            地點寫「未定」表示 PDF 上未定，確定後再更新
+        </div>
+
+
+        <!-- Q1 -->
+                <div class="month-section collapsed" id="section-jan">
+            <div class="month-header month-jan" onclick="toggleMonth(this)">一月 January</div>
+            <div class="event-item">
+                <div class="event-date">01/09-10(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">01/11(一)</div>
+                <div class="event-details">
+                    <div class="event-title">初階MSP</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>08:00-10:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">01/11-12(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>宏泰商務會議中心</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">01/15(五)</div>
+                <div class="event-details">
+                    <div class="event-title">導師協調員培訓</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>宏泰商務會議中心</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">01/16-17(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">01/18(一)</div>
+                <div class="event-details">
+                    <div class="event-title">引薦+一對一工作坊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-12:00、14:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>宏泰商務會議中心</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+        </div>
+
+        <div class="month-section collapsed" id="section-feb">
+            <div class="month-header month-feb" onclick="toggleMonth(this)">二月 February</div>
+            <div class="event-item">
+                <div class="event-date">02/15(一)</div>
+                <div class="event-details">
+                    <div class="event-title">PT+簡報工作坊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-12:00、14:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">02/19(五)</div>
+                <div class="event-details">
+                    <div class="event-title">進階MSP</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>10:00-12:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">02/20-21(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">02/22(一)</div>
+                <div class="event-details">
+                    <div class="event-title">新領導團隊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>08:00-11:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">02/22-23(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>宏泰商務會議中心</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+        </div>
+
+        <div class="month-section collapsed" id="section-mar">
+            <div class="month-header month-mar" onclick="toggleMonth(this)">三月 March</div>
+            <div class="event-item">
+                <div class="event-date">03/08(一)</div>
+                <div class="event-details">
+                    <div class="event-title">初階MSP</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>08:00-10:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">03/13-14(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">03/15(一)</div>
+                <div class="event-details">
+                    <div class="event-title">引薦+一對一工作坊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-12:00、14:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">03/15-16(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>宏泰商務會議中心</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">03/20-21(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">03/22-23(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>宏泰商務會議中心</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">03/27-28(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">03/29-30(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>宏泰商務會議中心</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+        </div>
+
+        <div class="month-section collapsed" id="section-apr">
+            <div class="month-header month-apr" onclick="toggleMonth(this)">四月 April</div>
+            <div class="event-item">
+                <div class="event-date">04/09(五)</div>
+                <div class="event-details">
+                    <div class="event-title">進階MSP</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>10:00-12:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">04/12(一)</div>
+                <div class="event-details">
+                    <div class="event-title">PT+簡報工作坊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-12:00、14:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">04/16(五)</div>
+                <div class="event-details">
+                    <div class="event-title">導師協調員培訓</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">04/17-18(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">04/19-20(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">04/26-27(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+        </div>
+
+        <div class="month-section collapsed" id="section-may">
+            <div class="month-header month-may" onclick="toggleMonth(this)">五月 May</div>
+            <div class="event-item">
+                <div class="event-date">05/10(一)</div>
+                <div class="event-details">
+                    <div class="event-title">一對一+引薦工作坊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-12:00、14:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">05/14(五)</div>
+                <div class="event-details">
+                    <div class="event-title">初階MSP</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>08:00-10:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">05/17-18(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:30-16:30</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">05/22-23(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">05/24(一)</div>
+                <div class="event-details">
+                    <div class="event-title">領導團隊期中</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>08:00-10:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">05/24-25(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+        </div>
+
+        <div class="month-section collapsed" id="section-jun">
+            <div class="month-header month-jun" onclick="toggleMonth(this)">六月 June</div>
+            <div class="event-item">
+                <div class="event-date">06/07(一)</div>
+                <div class="event-details">
+                    <div class="event-title">簡報+PT工作坊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-12:00、14:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">06/11(五)</div>
+                <div class="event-details">
+                    <div class="event-title">進階MSP</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>10:00-12:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">06/14-15(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">ED培訓</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>台北萬豪酒店</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">06/16-17(三四)</div>
+                <div class="event-details">
+                    <div class="event-title">DnA培訓</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>台北萬豪酒店</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">06/18(五)</div>
+                <div class="event-details">
+                    <div class="event-title">臺灣年會</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>台北萬豪酒店</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">06/28-29(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+        </div>
+
+        <div class="month-section collapsed" id="section-jul">
+            <div class="month-header month-jul" onclick="toggleMonth(this)">七月 July</div>
+            <div class="event-item">
+                <div class="event-date">07/03-04(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">07/05-06(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">07/12(一)</div>
+                <div class="event-details">
+                    <div class="event-title">一對一+引薦工作坊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-12:00、14:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">07/16(五)</div>
+                <div class="event-details">
+                    <div class="event-title">導師協調員培訓</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-16:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">07/17-18(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">07/19(一)</div>
+                <div class="event-details">
+                    <div class="event-title">初階MSP</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>08:00-10:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">07/19-20(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+        </div>
+
+        <div class="month-section collapsed" id="section-aug">
+            <div class="month-header month-aug" onclick="toggleMonth(this)">八月 August</div>
+            <div class="event-item">
+                <div class="event-date">08/09(一)</div>
+                <div class="event-details">
+                    <div class="event-title">簡報+PT工作坊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-12:00、14:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">08/13(五)</div>
+                <div class="event-details">
+                    <div class="event-title">進階MSP</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>10:00-12:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">08/14-15(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">08/16(一)</div>
+                <div class="event-details">
+                    <div class="event-title">新領導團隊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>08:00-11:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">08/16-17(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">08/21-22(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">08/23-24(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+        </div>
+
+        <div class="month-section collapsed" id="section-sep">
+            <div class="month-header month-sep" onclick="toggleMonth(this)">九月 September</div>
+            <div class="event-item">
+                <div class="event-date">09/06(一)</div>
+                <div class="event-details">
+                    <div class="event-title">一對一+引薦工作坊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-12:00、14:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">09/11-12(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">09/13(一)</div>
+                <div class="event-details">
+                    <div class="event-title">初階MSP</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>08:00-10:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">09/13-14(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">09/18-19(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">09/20-21(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">09/25-26(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">09/27-28(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+        </div>
+
+        <div class="month-section collapsed" id="section-oct">
+            <div class="month-header month-oct" onclick="toggleMonth(this)">十月 October</div>
+            <div class="event-item">
+                <div class="event-date">10/04(一)</div>
+                <div class="event-details">
+                    <div class="event-title">簡報+PT工作坊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-12:00、14:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">10/04-05(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">10/08(五)</div>
+                <div class="event-details">
+                    <div class="event-title">進階MSP</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>10:00-12:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">10/16-17(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">10/18-19(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">10/23-24(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+        </div>
+
+        <div class="month-section collapsed" id="section-nov">
+            <div class="month-header month-nov" onclick="toggleMonth(this)">十一月 November</div>
+            <div class="event-item">
+                <div class="event-date">11/01(一)</div>
+                <div class="event-details">
+                    <div class="event-title">初階MSP</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>08:00-10:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">11/05(五)</div>
+                <div class="event-details">
+                    <div class="event-title">導師協調員培訓</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-16:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">11/08(一)</div>
+                <div class="event-details">
+                    <div class="event-title">一對一+引薦工作坊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>09:00-12:00、14:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">11/27-28(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">11/29-30(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+        </div>
+
+        <div class="month-section collapsed" id="section-dec">
+            <div class="month-header month-dec" onclick="toggleMonth(this)">十二月 December</div>
+            <div class="event-item">
+                <div class="event-date">12/10(五)</div>
+                <div class="event-details">
+                    <div class="event-title">領導團隊期中</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>10:00-12:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">12/10(五)、12/13(一)</div>
+                <div class="event-details">
+                    <div class="event-title">簡報+PT工作坊</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>12/10 09:00-12:00、12/13 14:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">12/17(五)</div>
+                <div class="event-details">
+                    <div class="event-title">進階MSP</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>10:00-12:00</div>
+                        <div class="meta-row location-zoom"><span class="icon">📹</span>ZOOM線上</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">12/18-19(六日)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">12/20-21(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M1</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>未定</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+            <div class="event-item">
+                <div class="event-date">12/27-28(一二)</div>
+                <div class="event-details">
+                    <div class="event-title">M2</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>9:00-17:00</div>
+                        <div class="meta-row"><span class="icon">📍</span>集思北科大</div>
+                    </div>
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            </div>
+        </div>
+    <div class="fab-container">
+        <button class="fab-btn btn-save" onclick="downloadHTML()" title="儲存/下載">💾</button>
+        <button class="fab-btn btn-toggle-delete" onclick="toggleEditMode()" title="管理模式 (刪除/編輯)">✎</button>
+        <button class="fab-btn btn-add" onclick="openModal()" title="新增活動">+</button>
+    </div>
+
+    <!-- 新增/編輯活動 Modal -->
+    <div class="modal-overlay" id="addModal" style="display: none;">
+        <div class="modal">
+            <h3 id="modalTitle">新增行事曆活動</h3>
+
+            <div class="form-group" id="groupMonthSelect" style="display: block;">
+                <label>選擇月份</label>
+                <select id="inputMonth">
+                    <optgroup label="第一季 Q1">
+                        <option value="section-jan">一月 January</option>
+                        <option value="section-feb">二月 February</option>
+                        <option value="section-mar">三月 March</option>
+                    </optgroup>
+                    <optgroup label="第二季 Q2">
+                        <option value="section-apr">四月 April</option>
+                        <option value="section-may">五月 May</option>
+                        <option value="section-jun">六月 June</option>
+                    </optgroup>
+                    <optgroup label="第三季 Q3">
+                        <option value="section-jul">七月 July</option>
+                        <option value="section-aug">八月 August</option>
+                        <option value="section-sep">九月 September</option>
+                    </optgroup>
+                    <optgroup label="第四季 Q4">
+                        <option value="section-oct">十月 October</option>
+                        <option value="section-nov">十一月 November</option>
+                        <option value="section-dec">十二月 December</option>
+                    </optgroup>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>日期 (例如: 4/15(三))</label>
+                <input type="text" id="inputDate" placeholder="MM/DD(週)">
+            </div>
+
+            <div class="form-group">
+                <label>活動名稱</label>
+                <input type="text" id="inputTitle" placeholder="輸入活動名稱">
+            </div>
+
+            <div class="form-group">
+                <label>時間 (例如: 09:00-12:00)</label>
+                <input type="text" id="inputTime" placeholder="HH:MM-HH:MM">
+            </div>
+
+            <div class="form-group">
+                <label>地點 / ZOOM</label>
+                <input type="text" id="inputLocation" placeholder="輸入地點或貼上連結">
+            </div>
+
+            <!-- 新增：報名連結欄位 -->
+            <div class="form-group">
+                <label>報名連結 (選填)</label>
+                <input type="text" id="inputLink" placeholder="例如: https://forms.gle/...">
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="inputType"> 是 ZOOM 線上會議?
+                </label>
+            </div>
+
+            <div class="form-actions">
+                <button class="btn btn-cancel" onclick="closeModal()">取消</button>
+                <button class="btn btn-submit" id="btnSubmit" onclick="saveEventData()">新增</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentEditingItem = null; // 紀錄目前正在編輯的物件
+
+        // 初始化：設定按鈕並執行自動排序
+        function initApp() {
+            initManageButtons();
+            sortAllSections(); // 開啟網頁時自動重新排序所有月份
+            initMonthCollapse(); // 初始化月份收合
+        }
+
+        // 頁面載入時，為既有的活動加上管理按鈕
+        function initManageButtons() {
+            const items = document.querySelectorAll('.event-item');
+            items.forEach(item => {
+                // 防止重複添加
+                if(!item.querySelector('.delete-btn')) {
+                    // 刪除按鈕
+                    const delBtn = document.createElement('button');
+                    delBtn.className = 'manage-btn delete-btn';
+                    delBtn.innerHTML = '×';
+                    delBtn.title = '刪除';
+                    delBtn.onclick = function() { deleteEvent(this); };
+                    item.appendChild(delBtn);
+
+                    // 編輯按鈕
+                    const editBtn = document.createElement('button');
+                    editBtn.className = 'manage-btn edit-btn';
+                    editBtn.innerHTML = '✎';
+                    editBtn.title = '編輯';
+                    editBtn.onclick = function() { editEvent(this); };
+                    item.appendChild(editBtn);
+                }
+            });
+        }
+
+        // 初始化月份收合：預設所有收合，展開當前月份
+        function initMonthCollapse() {
+            const sections = document.querySelectorAll('.month-section');
+            const currentMonth = new Date().getMonth() + 1; // 1-12
+            const monthMap = {
+                1: 'section-jan',
+                2: 'section-feb',
+                3: 'section-mar',
+                4: 'section-apr',
+                5: 'section-may',
+                6: 'section-jun',
+                7: 'section-jul',
+                8: 'section-aug',
+                9: 'section-sep',
+                10: 'section-oct',
+                11: 'section-nov',
+                12: 'section-dec'
+            };
+
+            sections.forEach(section => {
+                section.classList.add('collapsed'); // 預設收合
+            });
+
+            const currentSectionId = monthMap[currentMonth];
+            if (currentSectionId) {
+                document.getElementById(currentSectionId).classList.remove('collapsed');
+            }
+        }
+
+        // 切換月份收合
+        function toggleMonth(header) {
+            const section = header.parentElement;
+            section.classList.toggle('collapsed');
+        }
+
+        // 開啟/關閉管理模式
+        function toggleEditMode() {
+            document.body.classList.toggle('edit-mode');
+        }
+
+        // 刪除單一活動
+        function deleteEvent(btn) {
+            if(confirm('確定要刪除這個活動嗎？')) {
+                const item = btn.closest('.event-item');
+                item.remove();
+            }
+        }
+
+        // 編輯單一活動
+        function editEvent(btn) {
+            currentEditingItem = btn.closest('.event-item');
+
+            // 從 DOM 抓取資料
+            const date = currentEditingItem.querySelector('.event-date').innerText;
+            const title = currentEditingItem.querySelector('.event-title').innerText;
+
+            // 抓取 Meta (時間與地點)
+            const metaRows = currentEditingItem.querySelectorAll('.meta-row');
+            let time = '';
+            let location = '';
+            let isZoom = false;
+
+            if(metaRows.length > 0) {
+                // 移除 icon 符號 (🕒) 取得純文字
+                time = metaRows[0].innerText.replace('🕒', '').trim();
+            }
+            if(metaRows.length > 1) {
+                const locRow = metaRows[1];
+                location = locRow.innerText.replace('📍', '').replace('📹', '').trim();
+                if(locRow.classList.contains('location-zoom')) {
+                    isZoom = true;
+                    if(location === 'ZOOM線上') location = ''; // 如果是預設文字就清空方便編輯
+                }
+            }
+
+            // 抓取報名連結 (如果有)
+            const linkBtn = currentEditingItem.querySelector('.btn-register');
+            const link = linkBtn ? linkBtn.href : '';
+
+            // 填入 Modal
+            document.getElementById('inputDate').value = date;
+            document.getElementById('inputTitle').value = title;
+            document.getElementById('inputTime').value = time;
+            document.getElementById('inputLocation').value = location;
+            document.getElementById('inputLink').value = link;
+            document.getElementById('inputType').checked = isZoom;
+
+            // 調整 Modal 狀態為「編輯模式」
+            document.getElementById('modalTitle').innerText = '編輯活動';
+            document.getElementById('btnSubmit').innerText = '更新';
+            document.getElementById('groupMonthSelect').style.display = 'none'; // 編輯時隱藏月份選擇(通常不換月份)
+
+            document.getElementById('addModal').style.display = 'flex';
+        }
+
+        // 開啟 Modal (新增模式)
+        function openModal() {
+            currentEditingItem = null; // 重置為新增模式
+            document.getElementById('modalTitle').innerText = '新增行事曆活動';
+            document.getElementById('btnSubmit').innerText = '新增';
+            document.getElementById('groupMonthSelect').style.display = 'block';
+
+            // 清空欄位
+            document.getElementById('inputDate').value = '';
+            document.getElementById('inputTitle').value = '';
+            document.getElementById('inputTime').value = '';
+            document.getElementById('inputLocation').value = '';
+            document.getElementById('inputLink').value = '';
+            document.getElementById('inputType').checked = false;
+
+            document.getElementById('addModal').style.display = 'flex';
+        }
+
+        // 關閉 Modal
+        function closeModal() {
+            document.getElementById('addModal').style.display = 'none';
+        }
+
+        // 排序所有月份區塊
+        function sortAllSections() {
+            document.querySelectorAll('.month-section').forEach(section => {
+                sortEvents(section);
+            });
+        }
+
+        // 自動排序單一容器內的活動
+        function sortEvents(container) {
+            if (!container) return;
+
+            // 取得除了 header 以外的所有 event-item
+            const items = Array.from(container.querySelectorAll('.event-item'));
+
+            items.sort((a, b) => {
+                const dateA = parseDateScore(a.querySelector('.event-date').innerText);
+                const dateB = parseDateScore(b.querySelector('.event-date').innerText);
+                return dateA - dateB;
+            });
+
+            // 重新加入到 container (這會移動它們的順序)
+            items.forEach(item => container.appendChild(item));
+        }
+
+        // 將日期字串轉換為可比較的數字 (增強版：支援全形、空格、不同分隔符，及範圍如 03/7-8)
+        function parseDateScore(dateStr) {
+            // 1. 全形轉半形
+            let normalized = dateStr.replace(/[\uff01-\uff5e]/g, function(ch) {
+                return String.fromCharCode(ch.charCodeAt(0) - 0xfee0);
+            });
+
+            // 2. 處理範圍，只取第一個日期 (e.g., 03/7-8 -> 03/7)
+            normalized = normalized.split('-')[0].trim();
+
+            // 3. 移除可能的干擾字符，只抓取前兩組數字
+            // 支援格式： 3/12, 3-12, 3.12, 03/12
+            const match = normalized.match(/(\d+)[\/\-\.](\d+)/);
+
+            if (match) {
+                // 月 * 100 + 日 (例如 3/12 -> 312, 12/5 -> 1205)
+                return parseInt(match[1]) * 100 + parseInt(match[2]);
+            }
+
+            // 4. 沒有分隔符的四位數格式 (e.g. 0905-0906 range 取前段後變成 0905 -> 09月05日)
+            const compact = normalized.match(/^(\d{2})(\d{2})/);
+            if (compact) {
+                return parseInt(compact[1]) * 100 + parseInt(compact[2]);
+            }
+
+            return 9999; // 如果解析失敗，排到最後
+        }
+
+        // 儲存資料 (新增或更新)
+        function saveEventData() {
+            const date = document.getElementById('inputDate').value;
+            const title = document.getElementById('inputTitle').value;
+            const time = document.getElementById('inputTime').value;
+            const location = document.getElementById('inputLocation').value;
+            const link = document.getElementById('inputLink').value;
+            const isOnline = document.getElementById('inputType').checked;
+
+            if(!date || !title) {
+                alert('請至少填寫日期與活動名稱');
+                return;
+            }
+
+            // 準備 HTML 內容
+            const locationClass = isOnline ? 'meta-row location-zoom' : 'meta-row';
+            const locationIcon = isOnline ? '📹' : '📍';
+            const locationText = isOnline && location === '' ? 'ZOOM線上' : location;
+
+            // 建立報名按鈕 HTML
+            let linkHtml = '';
+            if(link) {
+                linkHtml = `<div class="event-action"><a href="${link}" target="_blank" class="btn-register">📝 我要報名</a></div>`;
+            }
+
+            const innerHTML = `
+                <div class="event-date">${date}</div>
+                <div class="event-details">
+                    <div class="event-title">${title}</div>
+                    <div class="event-meta">
+                        <div class="meta-row"><span class="icon">🕒</span>${time}</div>
+                        <div class="${locationClass}"><span class="icon">${locationIcon}</span>${locationText}</div>
+                    </div>
+                    ${linkHtml}
+                </div>
+                <button class="manage-btn delete-btn" onclick="deleteEvent(this)" title="刪除">×</button>
+                <button class="manage-btn edit-btn" onclick="editEvent(this)" title="編輯">✎</button>
+            `;
+
+            let container = null;
+
+            if (currentEditingItem) {
+                // --- 更新模式 ---
+                currentEditingItem.innerHTML = innerHTML;
+                container = currentEditingItem.parentElement; // 取得父容器以進行排序
+            } else {
+                // --- 新增模式 ---
+                const monthSectionId = document.getElementById('inputMonth').value;
+                const eventDiv = document.createElement('div');
+                eventDiv.className = 'event-item';
+                eventDiv.innerHTML = innerHTML;
+
+                const section = document.getElementById(monthSectionId);
+                if(section) {
+                    section.appendChild(eventDiv);
+                    container = section; // 取得容器以進行排序
+                }
+            }
+
+            // 執行排序
+            if (container) {
+                sortEvents(container);
+            }
+
+            closeModal();
+        }
+
+        // 下載更新後的 HTML 檔案
+        function downloadHTML() {
+            // 下載前先關閉編輯模式，以免存檔時 body 還掛著 edit-mode class
+            document.body.classList.remove('edit-mode');
+
+            let htmlContent = document.documentElement.outerHTML;
+
+            // 建立 Blob 物件
+            const blob = new Blob(['<!DOCTYPE html>\n' + htmlContent], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+
+            // 建立下載連結
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html'; // 設定下載檔名
+            document.body.appendChild(a);
+            a.click();
+
+            // 清理
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            alert('檔案已下載！請將新的 index.html 上傳到 Netlify 以更新網站。');
+        }
+    </script>
+
+
+</body></html>
